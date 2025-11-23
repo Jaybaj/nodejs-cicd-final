@@ -1,31 +1,20 @@
-name: CD Workflow
+name: Deploy to EC2
 
 on:
   push:
     branches: [main]
-  workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout code
         uses: actions/checkout@v3
 
-      - name: Setup SSH Key
+      - name: Setup SSH key
         uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.EC2_KEY }}
-
-      - name: Debug private key loading
-        run: |
-          echo "Lines in EC2_KEY:"
-          echo "$EC2_KEY" | wc -l
-          echo "First line:"
-          echo "$EC2_KEY" | head -n 1
-        env:
-          EC2_KEY: ${{ secrets.EC2_KEY }}
 
       - name: Deploy to EC2
         uses: appleboy/ssh-action@v0.1.8
@@ -34,12 +23,13 @@ jobs:
           username: ${{ secrets.EC2_USERNAME }}
           port: 22
           script: |
-            echo "SSH connected!"
-            whoami
-            pwd
-            ls -la
-            cd ~/node-js-sample || mkdir -p ~/node-js-sample
-            git remote -v
-            git pull myrepo main
+            cd ~/nodejs-ci-app || mkdir -p ~/nodejs-ci-app
+            if [ -d ~/nodejs-ci-app/.git ]; then
+              cd ~/nodejs-ci-app
+              git pull origin main
+            else
+              git clone https://github.com/${{ github.repository }} ~/nodejs-ci-app
+              cd ~/nodejs-ci-app
+            fi
             npm install
             pm2 restart all || pm2 start index.js --name nodejs-app
